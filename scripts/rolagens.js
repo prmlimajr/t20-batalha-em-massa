@@ -52,8 +52,10 @@ export async function dadosInimigo(entrada, face) {
  * @param {string} [opcoes.heroi]             nome do herói que enfrenta o inimigo (T10)
  * @param {string} [opcoes.area]              nome da área do campo de batalha
  * @param {boolean} [opcoes.danoMedio]        regra opcional Dano médio: mostra médias no cartão
+ * @param {boolean} [opcoes.mostrarDados]     mostra as estatísticas (ND, Defesa, PV, resistências, ataques);
+ *                                            no sorteio do evento o cartão mostra só quem foi sorteado
  */
-export async function rolarInimigo(tabela, { sussurrarMestre = false, heroi = null, area = null, danoMedio = false } = {}) {
+export async function rolarInimigo(tabela, { sussurrarMestre = false, heroi = null, area = null, danoMedio = false, mostrarDados = true } = {}) {
 	const formula = formulaInimigos(tabela);
 	if (!formula) {
 		ui.notifications.warn(L("Inimigos.TabelaVazia"));
@@ -66,7 +68,7 @@ export async function rolarInimigo(tabela, { sussurrarMestre = false, heroi = nu
 	// Link enriquecido pelo chat do Foundry; colchetes/chaves no nome quebrariam a sintaxe.
 	const nomeLimpo = dados.nome.replace(/[[\]{}]/g, "");
 	const link = dados.uuid && !dados.atorSumiu ? `@UUID[${dados.uuid}]{${nomeLimpo}}` : dados.nome;
-	const content = await renderizar("inimigo.hbs", { ...dados, link, formula, heroi, area, danoMedio });
+	const content = await renderizar("inimigo.hbs", { ...dados, link, formula, heroi, area, danoMedio, mostrarDados });
 	const mensagem = {
 		speaker: ChatMessage.getSpeaker({ alias: L("Titulo") }),
 		content,

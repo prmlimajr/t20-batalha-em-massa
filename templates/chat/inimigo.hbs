@@ -9,6 +9,7 @@
 		</div>
 	</div>
 	{{#if atorSumiu}}<p class="t20bm-alerta">{{localize "T20BM.Configurador.AtorSumiu"}}</p>{{/if}}
+	{{#if mostrarDados}}
 	<div class="t20bm-cartao-stats">
 		<div><span>ND</span><strong>{{#if nd}}{{nd}}{{else}}—{{/if}}</strong></div>
 		<div><span>{{localize "T20BM.Inimigos.Defesa"}}</span><strong>{{#if defesa}}{{defesa}}{{else}}—{{/if}}</strong></div>
@@ -29,4 +30,5 @@
 		{{#each armas}}{{#if dano}}<li>{{localize "T20BM.Inimigos.DanoMedio" nome=nome medio=danoMedio critico=danoMedioCritico}}</li>{{/if}}{{/each}}
 	</ul>
 	{{/if}}{{/if}}
+	{{/if}}
 </div>

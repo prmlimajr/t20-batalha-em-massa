@@ -376,7 +376,7 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 		const area = Number(alvo.dataset.area);
 		return this.#conduzir(async (estado) => {
 			const r = await rolarInimigo(estado.tabelaInimigos, {
-				area: estado.areas[area]?.nome, danoMedio: estado.opcionais.danoMedio
+				area: estado.areas[area]?.nome, mostrarDados: false
 			});
 			if (!r) return;
 			const inimigo = { face: r.face, uuid: r.dados.uuid, nome: r.dados.nome, img: r.dados.img };
