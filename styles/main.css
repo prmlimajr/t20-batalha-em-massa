@@ -1811,3 +1811,17 @@ button.t20bm-icone {
 @media (prefers-reduced-motion: reduce) {
 	.t20bm-alerta-fuga, .t20bm-barra-fuga { animation: none; }
 }
+
+/* ---------- Evento: jogador sorteado para rolar ---------- */
+
+.t20bm-quem-rola-evento {
+	color: var(--bm-ouro);
+	font-weight: 600;
+}
+.t20bm-tabuleiro button.t20bm-rolar-evento {
+	border-color: var(--bm-ouro);
+	animation: t20bm-pulso-fuga 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+	.t20bm-tabuleiro button.t20bm-rolar-evento { animation: none; }
+}

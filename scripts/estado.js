@@ -79,7 +79,7 @@ export const estadoInicialDoHeroi = (h) => ({ ...h, estandarte: false, morto: fa
 
 export function novaRodada() {
 	return {
-		prontos: {}, inicio: null, eventos: {}, inimigos: {}, ajustes: {}, rolaGeneral: null, generais: {},
+		prontos: {}, inicio: null, eventos: {}, inimigos: {}, ajustes: {}, rolaGeneral: null, rolaEvento: null, generais: {},
 		danoTotal: 0, bonusEvento: 0, testesPericia: 0, resultadoGenerais: null
 	};
 }

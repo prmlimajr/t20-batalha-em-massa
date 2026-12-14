@@ -13,6 +13,12 @@
 						<button type="button" class="t20bm-mini" data-action="sortearEvento" data-area="{{indice}}" data-tooltip="T20BM.Evento.SortearEvento" {{#if @root.ocupado}}disabled{{/if}}><i class="fa-solid fa-dice-d20"></i></button>
 					</div>
 					{{/if}}{{/if}}
+					{{#if rolaEvento}}
+					{{!-- Jogador sorteado para rolar os eventos desta rodada --}}
+					<div class="t20bm-area-acoes">
+						<button type="button" class="t20bm-mini t20bm-rolar-evento" data-action="sortearEvento" data-area="{{indice}}" data-tooltip="T20BM.Evento.SortearEvento" {{#if @root.rolagemDoJogador}}disabled{{/if}}><i class="fa-solid fa-dice-d20"></i></button>
+					</div>
+					{{/if}}
 					<span class="t20bm-romano">{{romano}}</span>
 					<h3>{{nome}}</h3>
 					<span class="t20bm-sobretitulo">{{subtitulo}}</span>
@@ -335,6 +341,7 @@
 			<div>
 				<h2>{{mensagemTitulo}}</h2>
 				<p>{{mensagemTexto}}</p>
+				{{#if rolaEventoTxt}}<p class="t20bm-quem-rola-evento"><i class="fa-solid fa-dice-d20"></i> {{rolaEventoTxt}}</p>{{/if}}
 				{{#if prontos.mostrar}}
 				<div class="t20bm-prontos">
 					<span class="t20bm-sobretitulo">{{localize "T20BM.Preparacao.Prontos" quantos=prontos.quantos total=prontos.total}}</span>

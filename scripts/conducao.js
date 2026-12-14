@@ -109,6 +109,26 @@ export function registrarEvento(salvo, area, evento) {
 	return e;
 }
 
+/* ---------------- Evento: jogador sorteado rola os eventos da rodada ---------------- */
+
+export function definirQuemRolaEvento(salvo, userId) {
+	const e = completarEstado(salvo);
+	e.rodada.rolaEvento = userId;
+	return e;
+}
+
+/**
+ * Pode rolar o evento desta área? Só na etapa Evento e em área com herói.
+ * Mestre: sempre (inclusive rolar de novo); jogador sorteado: uma vez por área.
+ */
+export function podeRolarEvento(salvo, area, { ehGM, userId }) {
+	const e = completarEstado(salvo);
+	if (e.etapa !== "evento" || e.fim) return false;
+	if (!e.herois.some((h) => h.area === area)) return false;
+	if (ehGM) return true;
+	return !!userId && e.rodada.rolaEvento === userId && !e.rodada.eventos?.[area];
+}
+
 export function registrarInimigo(salvo, area, inimigo) {
 	const e = completarEstado(salvo);
 	e.rodada.inimigos = { ...e.rodada.inimigos, [area]: inimigo };

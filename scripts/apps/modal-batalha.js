@@ -16,8 +16,10 @@ import { lerBatalha, gravarBatalha, idExibida, exibirParaTodos, encerrarExibicao
 import { resumoFim, declararVencedor } from "../fim.js";
 import {
 	aplicarTerreno, aplicarMotivacao, avancarEtapa, voltarEtapa, podeVoltar,
-	marcarPronto, todosProntos, registrarEvento, registrarInimigo, prontosDa, ETAPAS_COM_PRONTOS
+	marcarPronto, todosProntos, registrarEvento, registrarInimigo, prontosDa, ETAPAS_COM_PRONTOS,
+	definirQuemRolaEvento, podeRolarEvento
 } from "../conducao.js";
+import { eventoPorTotal } from "../regras.js";
 import {
 	rolarTesteOposto, rolarMotivacao, lembretePreparacao, rolarEvento, rolarInimigo, rolarDerrotaGeneral, rolarGeneral,
 	ndsDaTabela, enviarResumoFim, rolarNovoOficial
@@ -30,6 +32,7 @@ import { pedirAoMestre, registrarTratador } from "../socket.js";
 import { visaoBatalha } from "../visao.js";
 import { retratoVivo } from "../retratos.js";
 import { ConfiguradorBatalha } from "./configurador.js";
+import { encerrarEfeitosDeCena } from "../cena.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -156,7 +159,9 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 				h.arrastavel = !!destinos?.length;
 				h.destinos = destinos?.join(",") ?? "";
 			}
+			area.rolaEvento = !gm && podeRolarEvento(salvo, area.indice, { ehGM: false, userId: game.user.id });
 		}
+		const sorteadoEvento = v.etapa === "evento" && salvo.rodada.rolaEvento ? game.users.get(salvo.rodada.rolaEvento) : null;
 		const posicionando = v.etapa === "posicionamento";
 		const temHeroiProprio = salvo.herois.some((h) => ehDono(h.uuid));
 		// Movimento só por arrastar o token (sem botões); no rodapé fica a dica.
@@ -195,6 +200,10 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 			podeVoltar: podeVoltar(salvo),
 			prontos: dadosProntos(salvo, v.etapa),
 			sorteiosDoMestre: gm && v.etapa === "evento",
+			rolaEventoTxt: v.etapa === "evento"
+				? sorteadoEvento?.isSelf ? L("Evento.VoceRola")
+					: L("Evento.QuemRola", { nome: sorteadoEvento?.name ?? L("Generais.Mestre") })
+				: null,
 			editaResolucao: gm && v.etapa === "evento",
 			mostrarResolucao: (v.etapa === "evento" || v.etapa === "generais") && v.resolucoes.length > 0,
 			bonusEventoTxt: v.bonusEvento > 0 ? `+${v.bonusEvento}` : String(v.bonusEvento),
@@ -384,8 +393,9 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 		});
 	}
 
-	static #sortearEvento(_ev, alvo) {
+	static async #sortearEvento(_ev, alvo) {
 		const area = Number(alvo.dataset.area);
+		if (!game.user.isGM) return this.#rolarEventoComoJogador(area);
 		return this.#conduzir(async (estado) => {
 			const ajuste = estado.opcionais.posicionamentoAvancado ? (estado.rodada.ajustes?.[area] ?? 0) : 0;
 			const evento = await rolarEvento(estado, area, { ajuste });
@@ -421,6 +431,24 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 			const r = await rolarDerrotaGeneral(estado);
 			await gravarBatalha(this.idBatalha, derrotarGeneralInimigo(lerBatalha(this.idBatalha), area, r));
 		});
+	}
+
+	/** O jogador sorteado rola o evento no próprio cliente (cartão no chat) e manda o total ao mestre. */
+	async #rolarEventoComoJogador(area) {
+		const estado = lerBatalha(this.idBatalha);
+		if (!podeRolarEvento(estado, area, { ehGM: false, userId: game.user.id })) return;
+		if (this.rolandoLocal) return;
+		if (!game.users.activeGM) return this.avisar(L("Socket.SemMestre"));
+		this.rolandoLocal = true;
+		this.render();
+		try {
+			const ajuste = estado.opcionais.posicionamentoAvancado ? (estado.rodada.ajustes?.[area] ?? 0) : 0;
+			const evento = await rolarEvento(estado, area, { ajuste });
+			await pedirAoMestre("rolagemEvento", { idBatalha: this.idBatalha, area, total: evento.total, d20: evento.d20 });
+		} finally {
+			this.rolandoLocal = false;
+			if (this.rendered) this.render();
+		}
 	}
 
 	/* ---------------- Teste dos Generais ---------------- */
@@ -759,13 +787,16 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 
 	static #avancar() {
 		return this.#conduzir(async (estado) => {
-			let { estado: novo, entrou } = avancarEtapa(estado);
+			let { estado: novo, entrou, novoTurno } = avancarEtapa(estado);
 			// Teste dos Generais: sorteia o jogador (exceto o mestre) que rola pelo general aliado.
 			if (entrou === "generais" && !novo.rodada.rolaGeneral) {
 				const jogadores = game.users.filter((u) => u.active && !u.isGM).map((u) => u.id);
 				novo = definirQuemRola(novo, sortearJogador(jogadores));
 			}
+			novo = sortearQuemRolaEvento(novo, entrou);
 			await gravarBatalha(this.idBatalha, novo);
+			// Fim de um turno da batalha (depois do Teste dos Generais): acabam os efeitos de cena.
+			if (novoTurno && estado.etapa === "generais") await encerrarEfeitosDeCena(estado);
 			if (entrou === "preparacao") await lembretePreparacao(novo.turno);
 		});
 	}
@@ -839,8 +870,33 @@ registrarTratador("pronto", async ({ idBatalha, pronto }, usuario) => {
 	if (!estado || !ETAPAS_COM_PRONTOS.includes(estado.etapa) || estado.fim || usuario.isGM) return;
 	estado = marcarPronto(estado, usuario.id, pronto);
 	// Todos prontos: a etapa avança sozinha (Preparação → Posicionamento → Evento).
-	if (todosProntos(estado, jogadoresObrigatorios(estado).map((u) => u.id))) estado = avancarEtapa(estado).estado;
+	if (todosProntos(estado, jogadoresObrigatorios(estado).map((u) => u.id))) {
+		const { estado: novo, entrou } = avancarEtapa(estado);
+		estado = sortearQuemRolaEvento(novo, entrou);
+	}
 	await gravarBatalha(idBatalha, estado);
+});
+
+/** Ao entrar no Evento: sorteia um jogador conectado (exceto o mestre) para rolar os eventos da rodada. */
+function sortearQuemRolaEvento(estado, entrou) {
+	if (entrou !== "evento" || estado.rodada.rolaEvento) return estado;
+	const jogadores = game.users.filter((u) => u.active && !u.isGM).map((u) => u.id);
+	return definirQuemRolaEvento(estado, sortearJogador(jogadores));
+}
+
+/* ---------------- Evento: rolagem do jogador sorteado (executada pelo mestre ativo) ---------------- */
+
+registrarTratador("rolagemEvento", async ({ idBatalha, area, total, d20: dado }, usuario) => {
+	const estado = lerBatalha(idBatalha);
+	const indice = Math.trunc(Number(area));
+	const valor = Math.trunc(Number(total));
+	if (!estado || !Number.isFinite(valor)) return;
+	if (!podeRolarEvento(estado, indice, { ehGM: usuario.isGM, userId: usuario.id })) return;
+	// O evento sai da tabela pelo total (não confia no nome enviado).
+	const ev = eventoPorTotal(valor);
+	if (!ev) return;
+	const d20 = Math.trunc(Number(dado)) || null;
+	await gravarBatalha(idBatalha, registrarEvento(estado, indice, { total: valor, d20, chave: ev.chave, nome: ev.nome }));
 });
 
 /* ---------------- Teste dos Generais: dados para o tabuleiro ---------------- */

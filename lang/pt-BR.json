@@ -223,6 +223,8 @@
 			"Cartao": "Evento",
 			"SortearInimigo": "Sortear o tipo de inimigo desta área",
 			"SortearEvento": "Sortear o evento desta área (1d20 + posição)",
+			"QuemRola": "Eventos desta rodada rolados por {nome}.",
+			"VoceRola": "Você foi sorteado para rolar os eventos desta rodada: clique no d20 de cada área com heróis.",
 			"Teste": "Teste de {pericias} (CD {cd}): +2 no teste de Guerra se passar.",
 			"DanoPorBonus": "+1 no teste de Guerra a cada {dano} de dano.",
 			"Resolucao": "Resolução do evento",
@@ -339,6 +341,9 @@
 			"NotaEvento": "Sob os céus: CD dos testes +{cd}; resolver o evento rende +{bonus} a mais no bônus de Guerra.",
 			"Voa": "Voa",
 			"VoaDica": "Pode ir para “Sob os céus”. Vem marcado se a ficha tem deslocamento de voo; o mestre ajusta aqui ou com o clique direito no token."
+		},
+		"Cena": {
+			"Titulo": "Fim do turno {turno}: efeitos de cena encerrados"
 		}
 	}
 }

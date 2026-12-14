@@ -87,3 +87,23 @@ assert.deepEqual(iniciada.herois.map((h) => [h.estandarte, h.morto, !!h.voa]), [
 const dup = reiniciarBatalha(completarEstado({ ...herdado, iniciada: true, turno: 3 }));
 assert.deepEqual(dup.herois.map((h) => [h.estandarte, h.morto, h.area]), [[false, false, 1], [false, false, 1]], "reiniciar/duplicar também zeram");
 console.log("estado dos heróis ao iniciar: ok");
+
+/* Evento: jogador sorteado rola os eventos da rodada */
+{
+	const { definirQuemRolaEvento, podeRolarEvento, registrarEvento } = await import("../scripts/conducao.js");
+	let ev = estadoPadrao("Ev");
+	ev.etapa = "evento";
+	ev.turno = 1;
+	ev.herois = [{ uuid: "Actor.a", area: 1 }];
+	ev = definirQuemRolaEvento(ev, "u1");
+	assert.equal(ev.rodada.rolaEvento, "u1");
+	assert.equal(podeRolarEvento(ev, 1, { ehGM: false, userId: "u1" }), true); // sorteado, área com herói
+	assert.equal(podeRolarEvento(ev, 1, { ehGM: false, userId: "u2" }), false); // outro jogador
+	assert.equal(podeRolarEvento(ev, 2, { ehGM: false, userId: "u1" }), false); // área sem herói
+	assert.equal(podeRolarEvento(ev, 2, { ehGM: true }), false); // nem o mestre rola em área vazia
+	const rolado = registrarEvento(ev, 1, { total: 12, d20: 10, chave: "x", nome: "X" });
+	assert.equal(podeRolarEvento(rolado, 1, { ehGM: false, userId: "u1" }), false); // uma vez por área
+	assert.equal(podeRolarEvento(rolado, 1, { ehGM: true }), true); // o mestre pode rolar de novo
+	assert.equal(podeRolarEvento({ ...ev, etapa: "generais" }, 1, { ehGM: false, userId: "u1" }), false); // fora do Evento
+	assert.equal(completarEstado(avancarEtapa({ ...ev, etapa: "generais" }).estado).rodada.rolaEvento, null); // nova rodada zera
+}
