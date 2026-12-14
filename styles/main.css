@@ -1706,3 +1706,108 @@ button.t20bm-icone {
 	margin: 2px 0 0;
 	opacity: 0.85;
 }
+
+/* ---------- Mover e minimizar o tabuleiro (cada um na própria tela) ---------- */
+
+.t20bm-tabuleiro [data-arrastar-janela] {
+	cursor: grab;
+	user-select: none;
+}
+#t20bm-modal.arrastando,
+#t20bm-modal.arrastando [data-arrastar-janela] {
+	cursor: grabbing;
+}
+.t20bm-linha-turno {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.t20bm-barra-minimizada {
+	display: none;
+}
+
+/* Minimizado: o tabuleiro vira uma barra no alto da tela e o mapa fica livre para cliques. */
+#t20bm-modal.minimizado {
+	align-items: flex-start;
+	pointer-events: none;
+}
+#t20bm-modal.minimizado .t20bm-tabuleiro {
+	pointer-events: auto;
+	width: min(460px, 100%);
+}
+#t20bm-modal.minimizado .t20bm-tabuleiro > :not(.t20bm-barra-minimizada),
+#t20bm-modal.minimizado > .t20bm-abertura {
+	display: none;
+}
+#t20bm-modal.minimizado .t20bm-barra-minimizada {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 12px 10px 16px;
+}
+.t20bm-barra-minimizada > i {
+	color: var(--bm-ouro);
+}
+.t20bm-barra-nome {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--bm-fonte-titulo);
+	font-size: 18px;
+}
+.t20bm-barra-minimizada .t20bm-turno {
+	padding: 5px 12px;
+	white-space: nowrap;
+}
+
+/* ---------- Alerta de fuga: a batalha está prestes a acabar ---------- */
+
+.t20bm-alerta-fuga {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 12px 16px;
+	border: 1px solid var(--bm-ouro);
+	border-left-width: 4px;
+	border-radius: 10px;
+	background: rgba(201, 168, 106, 0.12);
+	animation: t20bm-pulso-fuga 1.6s ease-in-out infinite;
+}
+.t20bm-alerta-fuga.aliado { border-color: var(--bm-aliado-borda); background: rgba(63, 110, 134, 0.22); }
+.t20bm-alerta-fuga.inimigo { border-color: var(--bm-inimigo-borda); background: rgba(122, 59, 51, 0.28); }
+.t20bm-alerta-fuga > i {
+	font-size: 26px;
+	color: var(--bm-ouro);
+	flex: none;
+}
+.t20bm-alerta-fuga div {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.t20bm-alerta-fuga strong {
+	font-family: var(--bm-fonte-titulo);
+	font-size: 20px;
+	font-weight: 500;
+	color: var(--bm-texto);
+}
+.t20bm-alerta-fuga span {
+	font-size: 13px;
+	color: var(--bm-texto-suave);
+}
+.t20bm-barra-fuga {
+	color: var(--bm-ouro);
+	animation: t20bm-pulso-fuga 1.6s ease-in-out infinite;
+}
+.t20bm-barra-fuga.aliado { color: var(--bm-aliado-rotulo); }
+.t20bm-barra-fuga.inimigo { color: var(--bm-inimigo-rotulo); }
+@keyframes t20bm-pulso-fuga {
+	0%, 100% { box-shadow: 0 0 0 0 rgba(201, 168, 106, 0); opacity: 1; }
+	50% { box-shadow: 0 0 14px 0 rgba(201, 168, 106, 0.35); opacity: 0.85; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.t20bm-alerta-fuga, .t20bm-barra-fuga { animation: none; }
+}

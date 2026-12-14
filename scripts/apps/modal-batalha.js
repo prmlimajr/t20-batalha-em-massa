@@ -8,6 +8,8 @@
  * - É um modal: uma camada escura cobre a tela até a barra lateral (bloqueia o mapa), com o tabuleiro
  *   centralizado (altura máxima de 80% da tela). A barra lateral fica livre e qualquer janela do Foundry
  *   (fichas, chat destacado, diálogos) aparece por cima do modal: os jogadores sempre veem o chat e a ficha.
+ * - Qualquer um (mestre ou jogador) move o tabuleiro arrastando o cabeçalho (clique duplo recentraliza) e
+ *   minimiza/expande. Vale só na própria tela. Minimizado, o tabuleiro vira uma barra e o mapa fica livre.
  */
 import { L, caminho, guerraInimigaOculta } from "../modulo.js";
 import { lerBatalha, gravarBatalha, idExibida, exibirParaTodos, encerrarExibicao, reiniciar } from "../armazenamento.js";
@@ -77,6 +79,9 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 		this.timers = [];
 		this.ocupado = false;
 		this.abrindo = true; // animação de abertura no primeiro render
+		this.minimizado = false;
+		/** Deslocamento [x, y] do tabuleiro em relação à posição padrão, um para cada estado. */
+		this.posicoes = { normal: [0, 0], minimizado: [0, 0] };
 		this.aoRedimensionar = foundry.utils.debounce(() => this.#ajustarAreaLivre(), 100);
 	}
 
@@ -96,6 +101,8 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 			avancar: ModalBatalha.#avancar,
 			voltar: ModalBatalha.#voltar,
 			pronto: ModalBatalha.#pronto,
+			minimizar: ModalBatalha.#minimizar,
+			expandir: ModalBatalha.#expandir,
 			sortearInimigo: ModalBatalha.#sortearInimigo,
 			sortearEvento: ModalBatalha.#sortearEvento,
 			estandarte: ModalBatalha.#estandarte,
@@ -108,8 +115,30 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 	};
 
 	static PARTS = {
-		tabuleiro: { template: caminho("templates/modal.hbs"), scrollable: [""] }
+		// Quem rola é o conteúdo do tabuleiro (a raiz tem overflow: hidden). Declarar o elemento certo faz o
+		// Foundry manter a posição da rolagem quando o tabuleiro é redesenhado (ex.: um jogador se posiciona).
+		tabuleiro: { template: caminho("templates/modal.hbs"), scrollable: [".t20bm-tabuleiro-conteudo"] }
 	};
+
+	/** Faixas com rolagem horizontal; há uma por lado, e o Foundry só guarda a primeira de cada seletor. */
+	static ROLAGENS_MULTIPLAS = [".t20bm-fila"];
+
+	_preSyncPartState(partId, novo, anterior, estado) {
+		super._preSyncPartState(partId, novo, anterior, estado);
+		estado.t20bmRolagens = ModalBatalha.ROLAGENS_MULTIPLAS.map((seletor) =>
+			[...anterior.querySelectorAll(seletor)].map((el) => [el.scrollTop, el.scrollLeft]));
+	}
+
+	_syncPartState(partId, novo, anterior, estado) {
+		super._syncPartState(partId, novo, anterior, estado);
+		ModalBatalha.ROLAGENS_MULTIPLAS.forEach((seletor, i) => {
+			const posicoes = estado.t20bmRolagens?.[i] ?? [];
+			novo.querySelectorAll(seletor).forEach((el, j) => {
+				if (!posicoes[j]) return;
+				[el.scrollTop, el.scrollLeft] = posicoes[j];
+			});
+		});
+	}
 
 	/* ---------------- Dados ---------------- */
 
@@ -139,7 +168,15 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 		const chaveMensagem = v.mensagem.etapa === "posicionamento" && v.lobosSolitarios ? "posicionamentoLobos"
 			: v.mensagem.etapa === "evento" && v.mensagem.ceu ? "eventoCeu" : v.mensagem.etapa;
 		const exibida = idExibida() === this.idBatalha;
+		// Exército em fuga: alerta fixo até a próxima rodada decidir (fuga interrompida ou fim da batalha).
+		const emFuga = salvo.fugindo === 0 || salvo.fugindo === 1 ? salvo.fugindo : null;
+		const fuga = emFuga !== null && !salvo.fim ? {
+			lado: emFuga === 0 ? "aliado" : "inimigo",
+			titulo: L("Fuga.Titulo", { exercito: salvo.exercitos[emFuga]?.nome ?? "" }),
+			texto: L("Fuga.Texto")
+		} : null;
 		return {
+			fuga,
 			...v,
 			gm: game.user.isGM,
 			previa: this.local && !exibida,
@@ -175,11 +212,15 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 		window.addEventListener("resize", this.aoRedimensionar);
 		// Recolher/expandir a barra lateral muda a área livre.
 		this.ganchoBarra = Hooks.on("collapseSidebar", () => this.aoRedimensionar());
+		// O elemento do app não é redesenhado: os eventos de mover ficam nele (delegação).
+		this.element.addEventListener("pointerdown", (ev) => this.#iniciarArraste(ev));
+		this.element.addEventListener("dblclick", (ev) => this.#recentralizar(ev));
 	}
 
 	_onRender(context, options) {
 		super._onRender(context, options);
 		this.#ajustarAreaLivre();
+		this.#aplicarJanela();
 		this.#ligarArrastar();
 		this.#ligarResolucao();
 		this.#ligarMenuDoHeroi();
@@ -206,6 +247,76 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 	/** A camada vai da borda esquerda até a barra lateral, que fica livre. */
 	#ajustarAreaLivre() {
 		this.element?.style.setProperty("--t20bm-livre-direita", `${larguraDaBarraLateral()}px`);
+	}
+
+	/* ---------------- Mover e minimizar (só na própria tela) ---------------- */
+
+	get #estadoJanela() {
+		return this.minimizado ? "minimizado" : "normal";
+	}
+
+	/** Reaplica minimizado e posição: o tabuleiro é recriado a cada render. */
+	#aplicarJanela() {
+		this.element?.classList.toggle("minimizado", this.minimizado);
+		const tabuleiro = this.element?.querySelector(".t20bm-tabuleiro");
+		if (!tabuleiro) return;
+		const [x, y] = this.posicoes[this.#estadoJanela];
+		tabuleiro.style.translate = x || y ? `${x}px ${y}px` : "";
+	}
+
+	static #minimizar() {
+		this.minimizado = true;
+		this.#aplicarJanela();
+	}
+
+	static #expandir() {
+		this.minimizado = false;
+		this.#aplicarJanela();
+	}
+
+	/** Arrastar pelo cabeçalho (ou pela barra minimizada). Botões, campos e tokens mantêm o clique normal. */
+	#iniciarArraste(ev) {
+		if (ev.button !== 0) return;
+		const alca = ev.target.closest("[data-arrastar-janela]");
+		if (!alca || ev.target.closest("button, a, input, select, textarea, [data-action], [draggable='true']")) return;
+		const tabuleiro = this.element.querySelector(".t20bm-tabuleiro");
+		if (!tabuleiro) return;
+		ev.preventDefault(); // sem seleção de texto durante o arraste
+
+		const estado = this.#estadoJanela;
+		const [x0, y0] = this.posicoes[estado];
+		const inicio = tabuleiro.getBoundingClientRect();
+		const camada = this.element.getBoundingClientRect();
+		// Limites: o topo do tabuleiro (onde se arrasta) fica sempre na área do modal, e um pedaço dele visível.
+		const VISIVEL = 120;
+		const limitar = (v, min, max) => Math.min(Math.max(v, min), max);
+		const minX = camada.left - inicio.right + VISIVEL, maxX = camada.right - inicio.left - VISIVEL;
+		const minY = camada.top - inicio.top, maxY = camada.bottom - inicio.top - 48;
+
+		this.element.classList.add("arrastando");
+		const mover = (e) => {
+			const dx = limitar(e.clientX - ev.clientX, minX, maxX);
+			const dy = limitar(e.clientY - ev.clientY, minY, maxY);
+			this.posicoes[estado] = [x0 + dx, y0 + dy];
+			this.#aplicarJanela(); // busca o tabuleiro de novo: outro jogador pode ter redesenhado no meio
+		};
+		const soltar = () => {
+			window.removeEventListener("pointermove", mover);
+			window.removeEventListener("pointerup", soltar);
+			window.removeEventListener("pointercancel", soltar);
+			this.element?.classList.remove("arrastando");
+		};
+		window.addEventListener("pointermove", mover);
+		window.addEventListener("pointerup", soltar);
+		window.addEventListener("pointercancel", soltar);
+	}
+
+	/** Clique duplo no cabeçalho volta o tabuleiro para a posição padrão. */
+	#recentralizar(ev) {
+		if (!ev.target.closest("[data-arrastar-janela]")) return;
+		if (ev.target.closest("button, a, input, select, textarea, [data-action]")) return;
+		this.posicoes[this.#estadoJanela] = [0, 0];
+		this.#aplicarJanela();
 	}
 
 	/** Aviso no próprio tabuleiro por alguns segundos (e nas notificações do Foundry). */
@@ -537,6 +648,12 @@ export class ModalBatalha extends HandlebarsApplicationMixin(ApplicationV2) {
 		}
 		if (!chave || chave === this.ultimoResultado) return;
 		this.ultimoResultado = chave;
+		if (this.minimizado) {
+			// Minimizado, a animação cobriria só a barra: avisa por notificação.
+			if (f) ui.notifications.info(`${L("Fim.VenceBatalha", { exercito: estado.exercitos[f.vencedor].nome })} ${L(`Fim.Tipo.${f.tipo}`)}`);
+			else if (r.empate) ui.notifications.info(`${L("Generais.Empate")} ${L("Generais.RolemDeNovo")}`);
+			return;
+		}
 		const alvo = this.element.querySelector(".t20bm-tabuleiro");
 		if (f) {
 			return requestAnimationFrame(() => animarAbertura({

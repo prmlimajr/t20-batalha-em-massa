@@ -31,6 +31,14 @@
 				</div>
 {{/inline}}
 <div class="t20bm-tabuleiro" style="{{estiloFundo}}">
+	{{!-- Barra do tabuleiro minimizado (só aparece minimizado; cada um minimiza na própria tela) --}}
+	<div class="t20bm-barra-minimizada" data-arrastar-janela>
+		<i class="fa-solid fa-chess-rook"></i>
+		<span class="t20bm-barra-nome">{{#if nome}}{{nome}}{{else}}{{localize "T20BM.Gerenciador.SemNome"}}{{/if}}</span>
+		{{#if fuga}}<i class="fa-solid fa-person-running t20bm-barra-fuga {{fuga.lado}}" data-tooltip="{{fuga.titulo}}"></i>{{/if}}
+		<span class="t20bm-turno">{{rotuloTurno}}</span>
+		<button type="button" class="t20bm-icone" data-action="expandir" data-tooltip="T20BM.Modal.Expandir"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></button>
+	</div>
 	<div class="t20bm-aviso-modal" role="status" aria-live="polite"></div>
 	{{#if resultadoRodada}}
 	{{!-- Vencedor da rodada: fica até o mestre encerrar o turno --}}
@@ -55,7 +63,7 @@
 	<div class="t20bm-tabuleiro-conteudo">
 
 		{{!-- ============ Cabeçalho ============ --}}
-		<header class="t20bm-cabecalho">
+		<header class="t20bm-cabecalho" data-arrastar-janela>
 			<div class="t20bm-cabecalho-titulo">
 				<span class="t20bm-sobretitulo">{{tamanho}}</span>
 				<h1>{{#if nome}}{{nome}}{{else}}{{localize "T20BM.Gerenciador.SemNome"}}{{/if}}</h1>
@@ -74,9 +82,23 @@
 					<button type="button" class="t20bm-icone" data-action="fecharLocal" data-tooltip="T20BM.Modal.FecharParaMim"><i class="fa-solid fa-xmark"></i></button>
 				</div>
 				{{/if}}
-				<span class="t20bm-turno">{{rotuloTurno}}</span>
+				<div class="t20bm-linha-turno">
+					<span class="t20bm-turno">{{rotuloTurno}}</span>
+					<button type="button" class="t20bm-icone" data-action="minimizar" data-tooltip="T20BM.Modal.Minimizar"><i class="fa-solid fa-window-minimize"></i></button>
+				</div>
 			</div>
 		</header>
+
+		{{#if fuga}}
+		{{!-- ============ Exército em fuga: a batalha está prestes a acabar ============ --}}
+		<div class="t20bm-alerta-fuga {{fuga.lado}}" role="alert">
+			<i class="fa-solid fa-person-running"></i>
+			<div>
+				<strong>{{fuga.titulo}}</strong>
+				<span>{{fuga.texto}}</span>
+			</div>
+		</div>
+		{{/if}}
 
 		{{#if fim}}
 		{{!-- ============ Resultado da batalha ============ --}}

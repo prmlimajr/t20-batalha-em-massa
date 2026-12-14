@@ -141,6 +141,8 @@
 			"SoVoce": "Pré-visualização: só você vê",
 			"EncerrarDica": "Fecha o tabuleiro para toda a mesa",
 			"FecharParaMim": "Fechar só para mim (a mesa continua vendo)",
+			"Minimizar": "Minimizar (só na sua tela). Arraste o cabeçalho para mover o tabuleiro; clique duplo nele para centralizar.",
+			"Expandir": "Expandir o tabuleiro",
 			"Mensagens": {
 				"pre": {
 					"Titulo": "Os exércitos se alinham.",
@@ -278,6 +280,10 @@
 			"FimDaRodada": "Fim da rodada",
 			"EncerrarTurno": "Encerrar turno e avançar",
 			"AguardandoMestre": "Aguardando o mestre encerrar o turno."
+		},
+		"Fuga": {
+			"Titulo": "{exercito} está em fuga!",
+			"Texto": "A batalha está prestes a acabar: se o exército em fuga não reduzir a diferença de pontos para menos de 5 na próxima rodada, ele foge do campo e perde a batalha."
 		},
 		"Fim": {
 			"Resultado": "Fim da batalha",
